@@ -1,104 +1,143 @@
-# Backend Engineering Assessment
+# Sports Odds Service
 
-## Overview
-This repository contains a backend engineering assessment designed to evaluate real-world Node.js and TypeScript backend development skills using Express, PostgreSQL, and Knex.
+A Node.js/TypeScript backend service for aggregating and tracking sports odds. This service provides user authentication, a favorites system for games, and historical tracking of odds snapshots.
 
----
+## Features
+
+- **JWT Authentication**: Secure user registration, login, and protected profile access.
+- **Favorites System**: Idempotent API for users to manage their favorite games.
+- **Odds Snapshot History**: Automatic periodic snapshots of current odds and historical data retrieval.
+- **Background Jobs**: Scheduled tasks using `node-cron` for data ingestion.
+- **Production Ready**: Structured using layered architecture (Controllers, Services, Repositories), robust error handling, and logging with Winston.
+
+## Tech Stack
+
+- **Node.js** (>=18.0.0)
+- **TypeScript**
+- **Express** (Web Framework)
+- **PostgreSQL** (Database)
+- **Knex.js** (Query Builder & Migrations)
+- **JWT** (Authentication)
+- **Bcrypt** (Password Hashing)
+- **Node-cron** (Scheduled Jobs)
+- **Winston** (Logging)
 
 ## Getting Started
 
-```bash
-npm install
-npm run migrate:latest
-npm run dev
+### Prerequisites
+
+- PostgreSQL installed and running.
+- Node.js (>=18.0.0) and npm.
+
+### Installation
+
+1. Clone the repository.
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
+3. Create a `.env` file in the root directory and configure your environment variables (see `.env.example` or the list below).
+
+### Environment Variables
+
+```env
+NODE_ENV=development
+PORT=3000
+
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=sports_odds
+DB_USER=your_user
+DB_PASSWORD=your_password
+MIGRATION_URL=postgresql://your_user:your_password@localhost:5432/sports_odds
+
+JWT_SECRET=your_secret_key
 ```
 
----
+### Database Setup
 
-## Available Tasks
+Run the migrations to create the necessary tables:
 
-### Task 1: JWT Authentication System
-Implement stateless authentication with secure password hashing and JWT-based authorization.
+```bash
+npm run migrate:latest
+```
 
-**Endpoints**
-- POST /api/auth/register
-- POST /api/auth/login
-- GET /api/auth/me
+### Running the Service
 
----
+- **Development Mode**:
+  ```bash
+  npm run dev
+  ```
+- **Production Build**:
+  ```bash
+  npm run build
+  npm start
+  ```
 
-### Task 2: User Favorites API
-Allow authenticated users to favorite games.
+## API Documentation
 
-**Endpoints**
-- GET /api/favorites
-- POST /api/favorites
-- DELETE /api/favorites/:gameId
+### Authentication
 
-All endpoints require authentication.
+#### Register
+`POST /api/auth/register`
+- **Body**: `{ "email": "user@example.com", "password": "password123" }`
+- **Success Response**: `201 Created` with user data and JWT token.
 
----
+#### Login
+`POST /api/auth/login`
+- **Body**: `{ "email": "user@example.com", "password": "password123" }`
+- **Success Response**: `200 OK` with user data and JWT token.
 
-### Task 3: Odds Snapshot History
-Persist periodic odds snapshots and expose a historical query API.
-
-**Endpoints**
-- GET /api/odds/history/:gameId
-- POST /api/jobs/ingest
-
-Cron job runs every 10 minutes.
-
----
-
-## Implementation Details
-
-### Task 1: Authentication
-- **POST /api/auth/register**: Create a new user account.
-  - Body: `{ "email": "user@example.com", "password": "password123" }`
-  - Response: `201 Created` with user data and JWT token.
-- **POST /api/auth/login**: Authenticate and receive a JWT.
-  - Body: `{ "email": "user@example.com", "password": "password123" }`
-  - Response: `200 OK` with user data and JWT token.
-- **GET /api/auth/me**: Get current user profile (Protected).
-  - Header: `Authorization: Bearer <token>`
-  - Response: `200 OK` with user data.
-
-### Task 2: Favorites
-- **GET /api/favorites**: List user's favorited games.
-  - Header: `Authorization: Bearer <token>`
-  - Response: `200 OK` with list of favorited games.
-- **POST /api/favorites**: Add a game to favorites.
-  - Header: `Authorization: Bearer <token>`
-  - Body: `{ "game_id": "game_id_here" }`
-  - Response: `201 Created`.
-- **DELETE /api/favorites/:gameId**: Remove a game from favorites.
-  - Header: `Authorization: Bearer <token>`
-  - Response: `200 OK`.
-
-### Task 3: Odds History
-- **GET /api/odds/history/:gameId**: Retrieve historical odds for a game.
-  - Query Params: `bookmaker_key` (optional), `limit` (optional, default 50).
-  - Response: `200 OK` with history snapshots ordered by time DESC.
-- **POST /api/jobs/ingest**: Manually trigger the odds snapshot job.
-  - Response: `200 OK`.
+#### Get Current User
+`GET /api/auth/me`
+- **Headers**: `Authorization: Bearer <token>`
+- **Success Response**: `200 OK` with user profile data.
 
 ---
 
-## Submission Guidelines
-- Ensure migrations run successfully
-- APIs respond correctly
-- Include brief documentation and example requests
-- Unit tests are optional
+### Favorites
+
+#### List Favorites
+`GET /api/favorites`
+- **Headers**: `Authorization: Bearer <token>`
+- **Success Response**: `200 OK` with a list of favorited games including details.
+
+#### Add Favorite
+`POST /api/favorites`
+- **Headers**: `Authorization: Bearer <token>`
+- **Body**: `{ "game_id": "game-uuid-or-string" }`
+- **Success Response**: `201 Created`. This operation is idempotent.
+
+#### Remove Favorite
+`DELETE /api/favorites/:gameId`
+- **Headers**: `Authorization: Bearer <token>`
+- **Success Response**: `200 OK`.
 
 ---
 
-## Evaluation Criteria
-| Area | Weight |
-|----|----|
-| Functionality | 40% |
-| Code Quality | 25% |
-| Error Handling | 20% |
-| Database Design | 10% |
-| Documentation | 5% |
+### Odds History
 
-Good luck, and thank you for your time.
+#### Get History
+`GET /api/odds/history/:gameId`
+- **Query Params** (Optional):
+  - `bookmaker_key`: Filter by bookmaker (e.g., `draftkings`)
+  - `limit`: Number of records (default 50)
+- **Success Response**: `200 OK` with historical odds snapshots ordered by time descending.
+
+#### Trigger Snapshot Manually
+`POST /api/jobs/ingest`
+- **Success Response**: `200 OK`. Triggers an immediate snapshot of current odds.
+
+## Background Jobs
+
+The service runs a scheduled job every **10 minutes** to capture snapshots of current odds from the `odds` table and store them in `odds_history`. This is initialized automatically when the server starts.
+
+## Error Handling
+
+The API uses standard HTTP status codes:
+- `200/201`: Success
+- `400`: Bad Request (Validation errors)
+- `401`: Unauthorized (Missing or invalid token)
+- `404`: Not Found
+- `409`: Conflict (e.g., Email already registered)
+- `500`: Internal Server Error
